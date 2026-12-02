@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>空靈鼓簡譜編寫器 Prototype</title>
+<style>
+:root{--ink:#202124;--green:#168447;--blue:#d9f1fb;--mint:#e4f2e6;--line:#d8dce2;--panel:#f6f7f8}
+*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:18px 20px;background:white;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+h1{font-size:20px;margin:0 0 5px} .sub{color:#687078;font-size:13px}
+main{max-width:1050px;margin:18px auto;padding:0 14px 40px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:14px;box-shadow:0 1px 3px #00000008}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit}button{border:1px solid #cbd1d8;background:white;border-radius:9px;padding:9px 12px;cursor:pointer}
+button.primary{background:#202a35;color:white;border-color:#202a35}button.active{outline:2px solid #7aa9d5;background:#edf5fc}
+button:disabled{opacity:.4;cursor:not-allowed}
+label{font-size:13px;color:#5c6670;display:flex;align-items:center;gap:6px}
+input[type=text]{border:1px solid var(--line);border-radius:8px;padding:9px;min-width:180px}
+select{border:1px solid var(--line);border-radius:8px;padding:8px;background:white}
+h2{font-size:16px;margin:0 0 12px}
+.small{font-size:12px;color:#6b737b}
+.track{display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:stretch;margin:12px 0}
+.trackname{font-weight:700;display:flex;align-items:center;font-size:14px}
+.trackname.melody{color:var(--ink)}.trackname.accomp{color:var(--green)}
+.timeline{display:flex;gap:5px;overflow-x:auto;padding:4px 2px 10px;min-height:106px}
+.slot{flex:0 0 76px;min-height:94px;border:1px dashed #cfd5db;border-radius:9px;position:relative;display:flex;align-items:center;justify-content:center;background:#fff}
+.slot.selected{border:2px solid #4d91c7;background:#f1f8fd}
+.slot .pos{position:absolute;bottom:4px;left:0;right:0;text-align:center;color:#a0a6ad;font-size:10px}
+.note{font-size:26px;min-width:24px;text-align:center;position:relative;line-height:1.3;font-weight:500}
+.note.melody{color:var(--ink)}.note.accomp{color:var(--green)}
+.note .dot{position:absolute;left:50%;transform:translateX(-50%);font-size:15px;line-height:10px;font-weight:700}
+.note .dot.high{top:-10px}.note .dot.low{bottom:-10px}
+.beam{position:absolute;left:50%;transform:translateX(-50%);bottom:-8px;width:28px;border-top:2px solid currentColor}
+.beam.double{bottom:-12px}
+.slot.has-note{border-style:solid;border-color:#e0e4e8}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.group{border:1px solid var(--line);border-radius:10px;padding:12px}
+.group h3{font-size:14px;margin:0 0 9px}
+.numgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.numgrid button{padding:9px 0;font-size:18px;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;color:#667078}
+.legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:currentColor}
+.muted{color:#727b84}.sectionline{height:7px;border-radius:5px;background:var(--blue);margin:14px 0}
+.notice{background:#f7fafc;border-left:3px solid #8dbbd8;padding:10px 12px;border-radius:5px;font-size:13px;line-height:1.5}
+@media(max-width:620px){header{padding:14px}main{padding:0 9px 30px}.controls{grid-template-columns:1fr}.track{grid-template-columns:60px 1fr}.slot{flex-basis:62px}.note{font-size:23px}}
+@media print{body{background:white}header,.toolbar,.controls,.no-print,.notice{display:none!important}main{margin:0;max-width:none;padding:0}.panel{border:0;box-shadow:none;padding:4px}.timeline{overflow:visible;flex-wrap:wrap}.slot{break-inside:avoid;flex-basis:55px;min-height:75px}.track{grid-template-columns:65px 1fr}.sectionline{background:#d9f1fb!important;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header>
+  <h1>空靈鼓簡譜編寫器</h1>
+  <div class="sub">Prototype 1 · 旋律與伴奏共用時間軸</div>
+</header>
+<main>
+  <section class="panel no-print">
+    <div class="toolbar">
+      <label>歌曲名稱 <input id="song" type="text" value="我的空靈鼓樂譜"></label>
+      <button class="primary" id="printBtn">列印／另存 PDF</button>
+      <button id="addSlot">＋增加時間位置</button>
+      <button id="insertSlot">在選取位置前插入</button>
+      <button id="deleteSlot">刪除選取位置</button>
+    </div>
+    <p class="small">先選取時間位置，再選擇要輸入旋律或伴奏。上下排同一欄的音符代表同時敲擊；空白欄可用來插入伴奏音。</p>
+  </section>
+
+  <section class="panel">
+    <h2 id="songTitle">我的空靈鼓樂譜</h2>
+    <div class="legend"><span style="color:#202124">原始旋律</span><span style="color:#168447">伴奏音</span><span style="color:#7aa9d5">目前選取位置</span></div>
+    <div class="track">
+      <div class="trackname melody">旋律</div>
+      <div class="timeline" id="melodyTrack"></div>
+    </div>
+    <div class="track">
+      <div class="trackname accomp">伴奏</div>
+      <div class="timeline" id="accompTrack"></div>
+    </div>
+    <div class="sectionline"></div>
+    <div class="small">時間位置由左至右。若要同時敲擊，請在上下排相同欄位輸入音符。</div>
+  </section>
+
+  <section class="panel no-print">
+    <h2>音符輸入</h2>
+    <div class="toolbar" style="margin-bottom:12px">
+      <label>輸入排別
+        <select id="trackChoice"><option value="melody">旋律（黑色）</option><option value="accomp">伴奏（綠色）</option></select>
+      </label>
+      <label>音域
+        <select id="octave"><option value="middle">中音</option><option value="high">高音（上點）</option><option value="low">低音（下點）</option></select>
+      </label>
+      <label>時值
+        <select id="duration"><option value="1">一拍一音</option><option value="2">一拍兩音（一條線）</option><option value="4">一拍四音（兩條線）</option></select>
+      </label>
+    </div>
+    <div class="numgrid" id="numbers"></div>
+    <div class="actions">
+      <button id="clearNote">清除選取排的音符</button>
+      <button id="clearAll">清空整份樂譜</button>
+    </div>
+  </section>
+  <section class="panel no-print">
+    <h2>段落整理</h2>
+    <div class="toolbar">
+      <button id="blueLine">＋藍色段落分隔線</button>
+      <button id="greenLine">＋綠色段落分隔線</button>
+      <button id="removeLine">移除分隔線</button>
+    </div>
+    <p class="small">分隔線會放在目前選取位置之後。第一版先提供基本排版，後續可再加入小節線、音符拖曳及更精細的節奏設定。</p>
+  </section>
+  <section class="panel no-print notice">
+    <b>操作方式</b><br>
+    ① 點選上排或下排想放音符的欄位。② 選擇旋律／伴奏、音域及時值。③ 按 1–7 輸入音符。④ 若兩排要同時敲擊，請在相同欄位各輸入一個音。若伴奏要插在兩個旋律音之間，先選取位置並按「在選取位置前插入」。
+  </section>
+</main>
+<script>
+const state={slots:Array.from({length:8},()=>({melody:null,accomp:null,line:null})),selected:0};
+const $=id=>document.getElementById(id);
+function render(){
+  $('songTitle').textContent=$('song').value||'未命名樂譜';
+  for(const track of ['melody','accomp']){
+    const root=$(track+'Track');root.innerHTML='';
+    state.slots.forEach((slot,i)=>{
+      const cell=document.createElement('div');cell.className='slot'+(state.selected===i?' selected':'')+((slot[track])?' has-note':'');
+      cell.addEventListener('click',()=>{state.selected=i;render()});
+      const n=slot[track];
+      if(n){
+        const note=document.createElement('div');note.className='note '+track;note.textContent=n.num;
+        if(n.octave!=='middle'){const dot=document.createElement('span');dot.className='dot '+(n.octave==='high'?'high':'low');dot.textContent='•';note.appendChild(dot)}
+        if(n.duration>=2){const b=document.createElement('span');b.className='beam';note.appendChild(b)}
+        if(n.duration===4){const b=document.createElement('span');b.className='beam double';note.appendChild(b)}
+        cell.appendChild(note);
+      }
+      const pos=document.createElement('span');pos.className='pos';pos.textContent=String(i+1);cell.appendChild(pos);root.appendChild(cell);
+    });
+  }
+}
+function setNote(num){const track=$('trackChoice').value;state.slots[state.selected][track]={num,octave:$('octave').value,duration:Number($('duration').value)};render()}
+for(let i=1;i<=7;i++){const b=document.createElement('button');b.textContent=i;b.addEventListener('click',()=>setNote(i));$('numbers').appendChild(b)}
+$('addSlot').onclick=()=>{state.slots.push({melody:null,accomp:null,line:null});state.selected=state.slots.length-1;render()};
+$('insertSlot').onclick=()=>{state.slots.splice(state.selected,0,{melody:null,accomp:null,line:null});render()};
+$('deleteSlot').onclick=()=>{if(state.slots.length>1){state.slots.splice(state.selected,1);state.selected=Math.min(state.selected,state.slots.length-1);render()}};
+$('clearNote').onclick=()=>{state.slots[state.selected][$('trackChoice').value]=null;render()};
+$('clearAll').onclick=()=>{if(confirm('確定清空整份樂譜？')){state.slots=Array.from({length:8},()=>({melody:null,accomp:null,line:null}));state.selected=0;render()}};
+$('song').addEventListener('input',render);$('printBtn').onclick=()=>window.print();
+$('blueLine').onclick=()=>{state.slots[state.selected].line='blue';render()};
+$('greenLine').onclick=()=>{state.slots[state.selected].line='green';render()};
+$('removeLine').onclick=()=>{state.slots[state.selected].line=null;render()};
+render();
+</script>
+</body></html>
